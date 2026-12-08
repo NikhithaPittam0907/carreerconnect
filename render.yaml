@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: careerconnect
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/jobs
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: local
+      - key: APP_SEED_DEMO
+        value: "true"
+      - key: MAIL_ENABLED
+        value: "false"

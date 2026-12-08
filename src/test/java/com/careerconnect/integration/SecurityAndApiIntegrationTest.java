@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -50,6 +51,7 @@ class SecurityAndApiIntegrationTest {
 
     @BeforeEach
     void setupUsers() throws Exception {
+        SecurityContextHolder.clearContext();
         if (userRepository.findByEmailIgnoreCase("sec_student1@test.com").isEmpty()) {
             mockMvc.perform(post("/api/auth/register")
                     .with(csrf())
