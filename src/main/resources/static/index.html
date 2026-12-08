@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareerConnect | Campus Job Portal &amp; Applicant Management</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main>
+    <section class="hero-section">
+      <div class="hero-grid">
+        <div>
+          <div class="eyebrow">Campus Placement &amp; Hiring Platform</div>
+          <h1 class="hero-title">Launch your tech career with <span>verified opportunities.</span></h1>
+          <p class="hero-sub">
+            Discover fresher jobs and internships tailored to your CGPA, branch, and technical skills.
+            Track applications in real time from submission to final offer.
+          </p>
+          <form id="heroSearchForm" class="hero-search">
+            <input type="text" id="heroKeyword" placeholder="Search role, company, or skill (e.g. Java, Spring Boot)...">
+            <button type="submit" class="btn btn-primary">Search Jobs</button>
+          </form>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
+            <a href="/register.html" class="btn btn-primary">Create Free Account</a>
+            <a href="/jobs.html" class="btn btn-secondary">Browse All Roles</a>
+          </div>
+        </div>
+
+        <div class="hero-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <span class="pill pill-blue">Live Hiring Workflow</span>
+            <span class="pill pill-green">Verified Campus Portal</span>
+          </div>
+          <h3 style="margin-bottom:8px">End-to-End Application Tracking</h3>
+          <p style="color:var(--muted);font-size:13px;margin:0 0 16px">
+            Transparent placement pipeline designed for engineering students, campus recruiters, and placement cells.
+          </p>
+          <div style="display:grid;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--line)">
+              <span style="font-size:13px;font-weight:600">1. Eligibility Verification</span>
+              <span class="pill pill-green">Instant Check</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--line)">
+              <span style="font-size:13px;font-weight:600">2. PDF Resume &amp; Apply</span>
+              <span class="pill pill-blue">1-Click Submit</span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--line)">
+              <span style="font-size:13px;font-weight:600">3. Interview Scheduling</span>
+              <span class="pill pill-purple">Email + In-App Alerts</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="section-header">
+        <div>
+          <h2 style="font-size:26px">Latest Featured Opportunities</h2>
+          <p style="color:var(--muted);margin:4px 0 0">Live roles published by verified recruiters in our MySQL database.</p>
+        </div>
+        <a href="/jobs.html" class="btn btn-secondary">View All Jobs &rarr;</a>
+      </div>
+      <div id="featuredJobs" class="grid-3">
+        <div class="loading-box"><span class="spinner"></span> Loading live opportunities...</div>
+      </div>
+    </section>
+
+    <section class="container" style="padding-top:10px;padding-bottom:48px">
+      <div class="section-header">
+        <div>
+          <h2 style="font-size:24px">Built for Every Campus Stakeholder</h2>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="pill pill-blue" style="margin-bottom:10px">For Students</span>
+          <h3 style="margin-bottom:8px">Smart Eligibility &amp; Tracking</h3>
+          <p style="color:var(--muted);font-size:14px;margin:0">
+            Upload your PDF resume, check exact CGPA/branch/skill eligibility before applying, view scheduled interviews, and track every status update.
+          </p>
+        </div>
+        <div class="card">
+          <span class="pill pill-purple" style="margin-bottom:10px">For Recruiters</span>
+          <h3 style="margin-bottom:8px">Applicant Screening &amp; Interviews</h3>
+          <p style="color:var(--muted);font-size:14px;margin:0">
+            Publish internships and full-time roles, filter candidates by CGPA, graduation batch, and skills, download resumes, and schedule interviews.
+          </p>
+        </div>
+        <div class="card">
+          <span class="pill pill-green" style="margin-bottom:10px">For Administrators</span>
+          <h3 style="margin-bottom:8px">Governance &amp; Analytics</h3>
+          <p style="color:var(--muted);font-size:14px;margin:0">
+            Verify recruiter accounts, moderate job listings, monitor all student applications, and visualize platform-wide placement metrics.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    (async () => {
+      await renderLayout('home');
+      document.getElementById('heroSearchForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const q = document.getElementById('heroKeyword').value.trim();
+        window.location.href = '/jobs.html' + (q ? '?keyword=' + encodeURIComponent(q) : '');
+      });
+
+      const host = document.getElementById('featuredJobs');
+      try {
+        const data = await apiFetch('/jobs?page=0&size=6');
+        const items = data.content || [];
+        if (items.length === 0) {
+          host.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1">
+              <div class="empty-icon">CC</div>
+              <h3>No open positions right now</h3>
+              <p>Recruiters can register and publish new internships or fresher roles anytime.</p>
+            </div>`;
+          return;
+        }
+        host.innerHTML = items.map(job => `
+          <article class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+                <span class="pill pill-blue">${esc(job.jobType.replace('_', ' '))}</span>
+                ${job.recruiterVerified ? '<span class="pill pill-green">Verified Company</span>' : ''}
+              </div>
+              <h3 style="font-size:18px;margin-bottom:4px">${esc(job.title)}</h3>
+              <div style="font-weight:600;color:var(--ink-2);font-size:14px">${esc(job.company)}</div>
+              <div style="color:var(--muted);font-size:13px;margin:6px 0 10px">
+                ${esc(job.location || 'Flexible')} ${job.salaryOrStipend ? ' · ' + esc(job.salaryOrStipend) : ''}
+              </div>
+              <p style="color:var(--muted);font-size:13px;margin:0 0 12px">${esc(job.description.slice(0, 125))}${job.description.length > 125 ? '...' : ''}</p>
+              <div class="skill-tags">
+                ${(job.requiredSkills || '').split(',').filter(s => s.trim()).slice(0, 4).map(s => `<span class="skill-tag">${esc(s.trim())}</span>`).join('')}
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);margin-top:10px">
+              <span style="font-size:12px;color:var(--muted)">Min CGPA: ${job.minCgpa ?? 'Open'}</span>
+              <a href="/job-details.html?id=${job.id}" class="btn btn-primary btn-sm">View Details</a>
+            </div>
+          </article>
+        `).join('');
+      } catch (err) {
+        host.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>${esc(err.message)}</p></div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

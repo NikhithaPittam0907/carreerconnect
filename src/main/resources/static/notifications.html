@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notifications | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 style="font-size:28px">Notifications</h1>
+        <p style="color:var(--muted);margin:4px 0 0">Application alerts, status changes, and interview updates.</p>
+      </div>
+      <button id="markAllBtn" class="btn btn-secondary">Mark All as Read</button>
+    </div>
+
+    <div id="notificationsList">
+      <div class="loading-box"><span class="spinner"></span> Loading notifications...</div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    async function loadNotes() {
+      const list = await apiFetch('/notifications');
+      const host = document.getElementById('notificationsList');
+      if (list.length === 0) {
+        host.innerHTML = `<div class="empty-state"><div class="empty-icon">N</div><h3>You're all caught up!</h3><p>No notifications right now.</p></div>`;
+        return;
+      }
+      host.innerHTML = list.map(n => `
+        <article class="card" style="margin-bottom:12px;border-left:4px solid ${n.readFlag ? 'var(--line)' : 'var(--primary)'};background:${n.readFlag ? '#fff' : '#f8fbff'}">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                <span class="pill pill-blue">${esc(n.type.replace('_', ' '))}</span>
+                <strong>${esc(n.title)}</strong>
+                ${!n.readFlag ? '<span class="pill pill-amber">New</span>' : ''}
+              </div>
+              <p style="margin:4px 0;color:var(--ink-2)">${esc(n.message)}</p>
+              <small style="color:var(--muted)">${formatDateTime(n.createdAt)}</small>
+            </div>
+            ${!n.readFlag ? `<button class="btn btn-secondary btn-sm" onclick="markRead(${n.id})">Mark Read</button>` : ''}
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function markRead(id) {
+      try {
+        await apiFetch(`/notifications/${id}/read`, { method: 'PUT' });
+        await loadNotes();
+        await renderLayout('notifications');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    (async () => {
+      const user = await requireRole(['STUDENT', 'RECRUITER', 'ADMIN']);
+      if (!user) return;
+      await renderLayout('notifications');
+      await loadNotes();
+      document.getElementById('markAllBtn').onclick = async () => {
+        try {
+          await apiFetch('/notifications/read-all', { method: 'PUT' });
+          showToast('All notifications marked as read', 'success');
+          await loadNotes();
+          await renderLayout('notifications');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

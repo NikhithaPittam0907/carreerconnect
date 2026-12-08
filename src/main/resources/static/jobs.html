@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore Jobs &amp; Internships | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 style="font-size:28px">Jobs &amp; Internships</h1>
+        <p style="color:var(--muted);margin:4px 0 0">Search and filter active campus roles across companies, locations, and skills.</p>
+      </div>
+    </div>
+
+    <section class="card" style="margin-bottom:22px">
+      <form id="filterForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end">
+        <div class="form-group" style="margin:0">
+          <label class="form-label" for="fKeyword">Keyword</label>
+          <input class="input" id="fKeyword" placeholder="Title, keyword...">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label" for="fCompany">Company</label>
+          <input class="input" id="fCompany" placeholder="e.g. TechCorp">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label" for="fLocation">Location</label>
+          <input class="input" id="fLocation" placeholder="e.g. Bengaluru">
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label" for="fType">Job Type</label>
+          <select class="input" id="fType">
+            <option value="">All Types</option>
+            <option value="INTERNSHIP">Internship</option>
+            <option value="FULL_TIME">Full-Time</option>
+            <option value="PART_TIME">Part-Time</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label class="form-label" for="fSkill">Skill</label>
+          <input class="input" id="fSkill" placeholder="e.g. Java">
+        </div>
+        <div style="display:flex;gap:8px">
+          <button type="submit" class="btn btn-primary" style="flex:1">Filter</button>
+          <button type="button" id="resetFilters" class="btn btn-secondary">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="jobsGrid" class="grid-3">
+      <div class="loading-box" style="grid-column:1/-1"><span class="spinner"></span> Loading opportunities...</div>
+    </div>
+
+    <div id="pagination" style="display:flex;justify-content:center;align-items:center;gap:12px;margin-top:26px"></div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    let currentUser = null;
+    let currentPage = 0;
+
+    async function loadJobs(page = 0) {
+      currentPage = page;
+      const params = new URLSearchParams({ page: String(page), size: '9' });
+      const keyword = document.getElementById('fKeyword').value.trim();
+      const company = document.getElementById('fCompany').value.trim();
+      const location = document.getElementById('fLocation').value.trim();
+      const jobType = document.getElementById('fType').value;
+      const skill = document.getElementById('fSkill').value.trim();
+
+      if (keyword) params.set('keyword', keyword);
+      if (company) params.set('company', company);
+      if (location) params.set('location', location);
+      if (jobType) params.set('jobType', jobType);
+      if (skill) params.set('skill', skill);
+
+      const grid = document.getElementById('jobsGrid');
+      grid.innerHTML = `<div class="loading-box" style="grid-column:1/-1"><span class="spinner"></span> Searching jobs...</div>`;
+
+      try {
+        const data = await apiFetch('/jobs?' + params.toString());
+        const jobs = data.content || [];
+        if (jobs.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1">
+              <div class="empty-icon">?</div>
+              <h3>No matching jobs found</h3>
+              <p>Try clearing some filters or searching for another skill.</p>
+            </div>`;
+          document.getElementById('pagination').innerHTML = '';
+          return;
+        }
+
+        grid.innerHTML = jobs.map(job => {
+          let eligPill = '';
+          if (job.eligibility) {
+            eligPill = job.eligibility.eligible
+              ? `<span class="pill pill-green">Eligible</span>`
+              : `<span class="pill pill-amber">Check Eligibility</span>`;
+          }
+          const appliedPill = job.alreadyApplied ? `<span class="pill pill-purple">Applied</span>` : '';
+
+          return `
+            <article class="card card-hover" style="display:flex;flex-direction:column;justify-content:space-between">
+              <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                  <span class="pill pill-blue">${esc(job.jobType.replace('_', ' '))}</span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${job.recruiterVerified ? '<span class="pill pill-green">Verified</span>' : ''}
+                    ${eligPill}
+                    ${appliedPill}
+                  </div>
+                </div>
+                <h3 style="font-size:18px;margin-bottom:4px">${esc(job.title)}</h3>
+                <div style="font-weight:600;color:var(--ink-2);font-size:14px">${esc(job.company)}</div>
+                <div style="color:var(--muted);font-size:13px;margin:6px 0 10px">
+                  ${esc(job.location || 'Remote / Flexible')}
+                  ${job.salaryOrStipend ? ' · ' + esc(job.salaryOrStipend) : ''}
+                </div>
+                <p style="color:var(--muted);font-size:13px;margin:0 0 10px">${esc(job.description.slice(0, 120))}${job.description.length > 120 ? '...' : ''}</p>
+                <div class="skill-tags">
+                  ${(job.requiredSkills || '').split(',').filter(s => s.trim()).slice(0, 4).map(s => `<span class="skill-tag">${esc(s.trim())}</span>`).join('')}
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);margin-top:10px">
+                <span style="font-size:12px;color:var(--muted)">
+                  CGPA: ${job.minCgpa ?? 'Any'} · Batch: ${job.eligibleGraduationYear ?? 'Open'}
+                </span>
+                <a href="/job-details.html?id=${job.id}" class="btn btn-primary btn-sm">Details &amp; Apply</a>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        const totalPages = data.totalPages || 1;
+        const pHost = document.getElementById('pagination');
+        if (totalPages > 1) {
+          pHost.innerHTML = `
+            <button class="btn btn-secondary btn-sm" ${data.first ? 'disabled' : ''} onclick="loadJobs(${currentPage - 1})">&larr; Prev</button>
+            <span style="font-size:13px;color:var(--muted)">Page ${currentPage + 1} of ${totalPages} (${data.totalElements} roles)</span>
+            <button class="btn btn-secondary btn-sm" ${data.last ? 'disabled' : ''} onclick="loadJobs(${currentPage + 1})">Next &rarr;</button>
+          `;
+        } else {
+          pHost.innerHTML = `<span style="font-size:13px;color:var(--muted)">Showing ${jobs.length} of ${data.totalElements} opportunities</span>`;
+        }
+      } catch (err) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><p>${esc(err.message)}</p></div>`;
+      }
+    }
+
+    (async () => {
+      currentUser = await renderLayout('jobs');
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('keyword')) {
+        document.getElementById('fKeyword').value = urlParams.get('keyword');
+      }
+      document.getElementById('filterForm').addEventListener('submit', e => {
+        e.preventDefault();
+        loadJobs(0);
+      });
+      document.getElementById('resetFilters').addEventListener('click', () => {
+        document.getElementById('filterForm').reset();
+        loadJobs(0);
+      });
+      await loadJobs(0);
+    })();
+  </script>
+</body>
+</html>

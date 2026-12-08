@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 id="welcomeTitle" style="font-size:28px">Student Dashboard</h1>
+        <p style="color:var(--muted);margin:4px 0 0">Track applications, check profile readiness, and stay prepared for interviews.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <a href="/jobs.html" class="btn btn-primary">Find Jobs &amp; Internships</a>
+        <a href="/profile.html" class="btn btn-secondary">Edit Profile &amp; Resume</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:22px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap">
+        <div>
+          <strong style="font-size:15px">Profile Completion</strong>
+          <span id="resumeBadge" class="pill pill-amber" style="margin-left:8px">Checking resume...</span>
+        </div>
+        <strong id="completionPct" style="color:var(--primary);font-size:18px">0%</strong>
+      </div>
+      <div class="progress-track">
+        <div id="completionBar" class="progress-fill" style="width:0%"></div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
+        Complete academic details, technical skills, and upload your PDF resume to unlock maximum job eligibility.
+      </p>
+    </div>
+
+    <section class="stats-grid" id="studentStats">
+      <div class="stat-card"><div class="stat-label">Applications</div><div class="stat-value" id="stTotal">0</div><div class="stat-sub">Total submitted</div></div>
+      <div class="stat-card"><div class="stat-label">Shortlisted</div><div class="stat-value" id="stShortlisted">0</div><div class="stat-sub">In shortlist / review</div></div>
+      <div class="stat-card"><div class="stat-label">Interviews</div><div class="stat-value" id="stInterviews">0</div><div class="stat-sub">Scheduled rounds</div></div>
+      <div class="stat-card"><div class="stat-label">Selected</div><div class="stat-value" id="stSelected">0</div><div class="stat-sub">Offers received</div></div>
+    </section>
+
+    <div class="grid-2" style="margin-bottom:22px">
+      <section class="card">
+        <h3 style="margin-bottom:14px">Application Status Breakdown</h3>
+        <div id="studentChart"></div>
+      </section>
+      <section class="card">
+        <div class="section-header" style="margin-bottom:12px">
+          <h3>Upcoming Interviews</h3>
+          <a href="/interviews.html" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        <div id="upcomingInterviews">
+          <div class="loading-box"><span class="spinner"></span> Loading...</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="grid-2">
+      <section class="card">
+        <div class="section-header" style="margin-bottom:12px">
+          <h3>Recent Applications</h3>
+          <a href="/my-applications.html" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        <div id="recentApps">
+          <div class="loading-box"><span class="spinner"></span> Loading...</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-header" style="margin-bottom:12px">
+          <h3>Recent Notifications</h3>
+          <a href="/notifications.html" class="btn btn-ghost btn-sm">View All</a>
+        </div>
+        <div id="recentNotes">
+          <div class="loading-box"><span class="spinner"></span> Loading...</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script>
+    const STEPS = ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'SELECTED'];
+
+    function renderMiniPipeline(status) {
+      if (status === 'REJECTED') {
+        return `<div class="pipeline"><span class="pipe-step done">APPLIED</span><span class="pipe-step rejected">REJECTED</span></div>`;
+      }
+      const idx = STEPS.indexOf(status);
+      return `<div class="pipeline">${STEPS.map((s, i) => {
+        const cls = i < idx ? 'done' : (i === idx ? 'current' : '');
+        return `<span class="pipe-step ${cls}">${s.replace('_', ' ')}</span>`;
+      }).join('')}</div>`;
+    }
+
+    (async () => {
+      const user = await requireRole(['STUDENT']);
+      if (!user) return;
+      await renderLayout('dashboard');
+      document.getElementById('welcomeTitle').textContent = 'Welcome, ' + user.name;
+
+      const [profile, apps, interviews, notes] = await Promise.all([
+        apiFetch('/student/profile'),
+        apiFetch('/applications/mine'),
+        apiFetch('/interviews/mine'),
+        apiFetch('/notifications')
+      ]);
+
+      const pct = profile.profileCompletion || 0;
+      document.getElementById('completionPct').textContent = pct + '%';
+      document.getElementById('completionBar').style.width = pct + '%';
+      const rBadge = document.getElementById('resumeBadge');
+      if (profile.activeResume) {
+        rBadge.className = 'pill pill-green';
+        rBadge.textContent = 'Resume: ' + profile.activeResume.originalFilename;
+      } else {
+        rBadge.className = 'pill pill-amber';
+        rBadge.textContent = 'No PDF Resume Uploaded';
+      }
+
+      const counts = { APPLIED: 0, UNDER_REVIEW: 0, SHORTLISTED: 0, INTERVIEW_SCHEDULED: 0, SELECTED: 0, REJECTED: 0 };
+      apps.forEach(a => { counts[a.status] = (counts[a.status] || 0) + 1; });
+
+      document.getElementById('stTotal').textContent = apps.length;
+      document.getElementById('stShortlisted').textContent = counts.UNDER_REVIEW + counts.SHORTLISTED;
+      document.getElementById('stInterviews').textContent = interviews.filter(i => i.status === 'SCHEDULED').length;
+      document.getElementById('stSelected').textContent = counts.SELECTED;
+
+      renderDonutChart('studentChart', [
+        { label: 'Applied', value: counts.APPLIED, color: '#64748b' },
+        { label: 'Under Review', value: counts.UNDER_REVIEW, color: '#d97706' },
+        { label: 'Shortlisted', value: counts.SHORTLISTED, color: '#2563eb' },
+        { label: 'Interview', value: counts.INTERVIEW_SCHEDULED, color: '#7c3aed' },
+        { label: 'Selected', value: counts.SELECTED, color: '#059669' },
+        { label: 'Rejected', value: counts.REJECTED, color: '#dc2626' }
+      ], 'Apply to your first job to see status analytics');
+
+      const ivHost = document.getElementById('upcomingInterviews');
+      ivHost.innerHTML = interviews.length === 0
+        ? `<div class="empty-state"><p style="margin:0">No interviews scheduled yet.</p></div>`
+        : interviews.slice(0, 3).map(iv => `
+          <div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <strong>${esc(iv.jobTitle)}</strong>
+              <span class="pill ${statusPillClass(iv.status)}">${esc(iv.interviewType)}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-top:4px">
+              ${esc(iv.company)} · ${formatDate(iv.interviewDate)} at ${esc(iv.interviewTime)}
+            </div>
+            <div style="font-size:12px;color:var(--primary);margin-top:4px">${esc(iv.meetingLinkOrLocation)}</div>
+          </div>
+        `).join('');
+
+      const appHost = document.getElementById('recentApps');
+      appHost.innerHTML = apps.length === 0
+        ? `<div class="empty-state"><p style="margin:0 0 10px">You haven't applied to any roles yet.</p><a href="/jobs.html" class="btn btn-primary btn-sm">Browse Jobs</a></div>`
+        : apps.slice(0, 4).map(a => `
+          <div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <a href="/job-details.html?id=${a.job.id}" style="font-weight:700">${esc(a.job.title)}</a>
+              <span class="pill ${statusPillClass(a.status)}">${esc(a.status.replace('_', ' '))}</span>
+            </div>
+            <div style="font-size:13px;color:var(--muted)">${esc(a.job.company)} · Applied ${formatDate(a.appliedAt)}</div>
+            ${renderMiniPipeline(a.status)}
+          </div>
+        `).join('');
+
+      const noteHost = document.getElementById('recentNotes');
+      noteHost.innerHTML = notes.length === 0
+        ? `<div class="empty-state"><p style="margin:0">No notifications yet.</p></div>`
+        : notes.slice(0, 4).map(n => `
+          <div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:${n.readFlag ? '#fff' : 'var(--primary-soft)'}">
+            <div style="display:flex;justify-content:space-between;gap:8px">
+              <strong style="font-size:13px">${esc(n.title)}</strong>
+              <span style="font-size:11px;color:var(--muted)">${formatDateTime(n.createdAt)}</span>
+            </div>
+            <p style="margin:4px 0 0;font-size:13px;color:var(--ink-2)">${esc(n.message)}</p>
+          </div>
+        `).join('');
+    })();
+  </script>
+</body>
+</html>

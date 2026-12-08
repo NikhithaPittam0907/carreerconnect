@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main>
+    <div class="auth-wrapper">
+      <aside class="auth-aside">
+        <div>
+          <span class="pill" style="background:rgba(255,255,255,0.16);color:#fff;margin-bottom:18px">CareerConnect Portal</span>
+          <h2>Welcome back to your placement workspace.</h2>
+          <p>Sign in to browse verified campus roles, manage applicant pipelines, or oversee platform activity.</p>
+        </div>
+        <div style="background:rgba(255,255,255,0.1);border-radius:12px;padding:16px;margin-top:24px">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Quick Demo Accounts</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button type="button" class="btn btn-sm" style="background:#fff;color:#1e3a8a" onclick="fillDemo('student@college.edu','Student@123')">Student Demo</button>
+            <button type="button" class="btn btn-sm" style="background:#fff;color:#1e3a8a" onclick="fillDemo('recruiter@techcorp.com','Recruiter@123')">Recruiter Demo</button>
+            <button type="button" class="btn btn-sm" style="background:#fff;color:#1e3a8a" onclick="fillDemo('admin@careerconnect.com','Admin@123')">Admin Demo</button>
+          </div>
+          <p style="font-size:12px;margin:10px 0 0;color:#dbeafe">Seeded demo accounts for immediate testing.</p>
+        </div>
+      </aside>
+
+      <section class="auth-card">
+        <h2 style="font-size:24px;margin-bottom:6px">Sign in to CareerConnect</h2>
+        <p style="color:var(--muted);font-size:14px;margin:0 0 22px">Enter your registered email and password.</p>
+
+        <form id="loginForm">
+          <div class="form-group">
+            <label class="form-label" for="email">Email Address</label>
+            <input class="input" id="email" name="email" type="email" placeholder="you@college.edu" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="password">Password</label>
+            <input class="input" id="password" name="password" type="password" placeholder="Enter your password" required>
+          </div>
+          <div id="loginError" class="pill pill-red hidden" style="margin-bottom:14px;width:100%;justify-content:center;padding:9px"></div>
+          <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%">Sign In</button>
+        </form>
+
+        <p style="text-align:center;color:var(--muted);font-size:14px;margin:20px 0 0">
+          New to CareerConnect? <a href="/register.html" style="color:var(--primary);font-weight:600">Create an account</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    function fillDemo(email, password) {
+      document.getElementById('email').value = email;
+      document.getElementById('password').value = password;
+    }
+
+    (async () => {
+      const existing = await renderLayout('login');
+      if (existing) {
+        window.location.href = dashboardUrlForRole(existing.role);
+        return;
+      }
+
+      const form = document.getElementById('loginForm');
+      const errBox = document.getElementById('loginError');
+      const btn = document.getElementById('loginBtn');
+
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        errBox.classList.add('hidden');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Signing in...';
+
+        try {
+          const user = await apiFetch('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              email: form.email.value.trim(),
+              password: form.password.value
+            })
+          });
+          showToast('Welcome back, ' + user.name + '!', 'success');
+          window.location.href = dashboardUrlForRole(user.role);
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

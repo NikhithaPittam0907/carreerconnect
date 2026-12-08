@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interviews | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 style="font-size:28px">Interview Schedule</h1>
+        <p style="color:var(--muted);margin:4px 0 0">View scheduled rounds, meeting links, locations, and instructions.</p>
+      </div>
+    </div>
+
+    <div id="interviewsHost">
+      <div class="loading-box"><span class="spinner"></span> Loading interviews...</div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    (async () => {
+      const user = await requireRole(['STUDENT', 'RECRUITER']);
+      if (!user) return;
+      await renderLayout('interviews');
+
+      const endpoint = user.role === 'STUDENT' ? '/interviews/mine' : '/interviews/recruiter';
+      const items = await apiFetch(endpoint);
+      const host = document.getElementById('interviewsHost');
+
+      if (items.length === 0) {
+        host.innerHTML = `<div class="empty-state"><div class="empty-icon">I</div><h3>No interviews scheduled</h3><p>Scheduled interviews will appear here with date, time, and meeting details.</p></div>`;
+        return;
+      }
+
+      host.innerHTML = items.map(iv => `
+        <article class="card" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+                <span class="pill pill-blue">${esc(iv.interviewType)}</span>
+                <span class="pill ${statusPillClass(iv.status)}">${esc(iv.status)}</span>
+              </div>
+              <h3 style="font-size:19px">${esc(iv.jobTitle)} — ${esc(iv.company)}</h3>
+              ${user.role === 'RECRUITER' ? `<div style="font-size:14px;color:var(--ink-2);margin-top:4px">Candidate: <strong>${esc(iv.studentName)}</strong> (${esc(iv.studentEmail)})</div>` : ''}
+            </div>
+            <div style="text-align:right">
+              <strong style="font-size:16px;color:var(--primary)">${formatDate(iv.interviewDate)}</strong>
+              <div style="font-size:14px;color:var(--ink-2)">${esc(iv.interviewTime)}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;padding:12px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--line);font-size:14px">
+            <div><strong>Location / Meeting Link:</strong> ${esc(iv.meetingLinkOrLocation)}</div>
+            ${iv.instructions ? `<div style="margin-top:6px;color:var(--ink-2)"><strong>Instructions:</strong> ${esc(iv.instructions)}</div>` : ''}
+          </div>
+        </article>
+      `).join('');
+    })();
+  </script>
+</body>
+</html>

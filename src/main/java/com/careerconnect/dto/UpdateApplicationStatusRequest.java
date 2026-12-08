@@ -1,0 +1,17 @@
+package com.careerconnect.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public class UpdateApplicationStatusRequest {
+    @NotBlank(message = "Status is required")
+    private String status;
+
+    @Size(max = 1000)
+    private String note;
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+}

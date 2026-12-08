@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Administrator Dashboard | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 style="font-size:28px">Administrator Console</h1>
+        <p style="color:var(--muted);margin:4px 0 0">Monitor platform metrics, verify recruiters, moderate job listings, and oversee applications.</p>
+      </div>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Students</div><div class="stat-value" id="aStudents">0</div></div>
+      <div class="stat-card"><div class="stat-label">Recruiters</div><div class="stat-value" id="aRecruiters">0</div><div class="stat-sub" id="aVerified">0 verified</div></div>
+      <div class="stat-card"><div class="stat-label">Jobs</div><div class="stat-value" id="aJobs">0</div><div class="stat-sub" id="aOpenJobs">0 open</div></div>
+      <div class="stat-card"><div class="stat-label">Applications</div><div class="stat-value" id="aApps">0</div></div>
+      <div class="stat-card"><div class="stat-label">Interviews</div><div class="stat-value" id="aIvs">0</div></div>
+    </section>
+
+    <div class="grid-2" style="margin-bottom:24px">
+      <section class="card">
+        <h3 style="margin-bottom:14px">Applications by Status</h3>
+        <div id="adminAppsChart"></div>
+      </section>
+      <section class="card">
+        <h3 style="margin-bottom:14px">Jobs by Status</h3>
+        <div id="adminJobsChart"></div>
+      </section>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="usersTab">Users &amp; Recruiter Verification</button>
+      <button class="tab-btn" data-tab="jobsModTab">Job Moderation</button>
+      <button class="tab-btn" data-tab="allAppsTab">All Applications</button>
+    </div>
+
+    <section id="usersTab">
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <select class="input" id="uRoleFilter" style="max-width:180px">
+          <option value="">All Roles</option>
+          <option value="STUDENT">Students</option>
+          <option value="RECRUITER">Recruiters</option>
+          <option value="ADMIN">Admins</option>
+        </select>
+        <input class="input" id="uKeyword" placeholder="Search name or email..." style="max-width:260px">
+        <button class="btn btn-primary btn-sm" onclick="loadUsers()">Search</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Details</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="6">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="jobsModTab" class="hidden">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Title</th><th>Company</th><th>Type</th><th>Applicants</th><th>Status</th><th>Moderation</th></tr></thead>
+          <tbody id="adminJobsBody"><tr><td colspan="6">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="allAppsTab" class="hidden">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Student</th><th>Job</th><th>Company</th><th>Status</th><th>Applied Date</th></tr></thead>
+          <tbody id="adminAppsBody"><tr><td colspan="5">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script>
+    let adminId = null;
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['usersTab', 'jobsModTab', 'allAppsTab'].forEach(id => {
+          document.getElementById(id).classList.toggle('hidden', btn.dataset.tab !== id);
+        });
+      });
+    });
+
+    async function loadPlatformStats() {
+      const s = await apiFetch('/admin/stats');
+      document.getElementById('aStudents').textContent = s.totalStudents || 0;
+      document.getElementById('aRecruiters').textContent = s.totalRecruiters || 0;
+      document.getElementById('aVerified').textContent = (s.verifiedRecruiters || 0) + ' verified';
+      document.getElementById('aJobs').textContent = s.totalJobs || 0;
+      document.getElementById('aOpenJobs').textContent = (s.openJobs || 0) + ' open';
+      document.getElementById('aApps').textContent = s.totalApplications || 0;
+      document.getElementById('aIvs').textContent = s.totalInterviews || 0;
+
+      const abs = s.applicationsByStatus || {};
+      renderDonutChart('adminAppsChart', [
+        { label: 'Applied', value: abs.APPLIED || 0, color: '#64748b' },
+        { label: 'Under Review', value: abs.UNDER_REVIEW || 0, color: '#d97706' },
+        { label: 'Shortlisted', value: abs.SHORTLISTED || 0, color: '#2563eb' },
+        { label: 'Interview', value: abs.INTERVIEW_SCHEDULED || 0, color: '#7c3aed' },
+        { label: 'Selected', value: abs.SELECTED || 0, color: '#059669' },
+        { label: 'Rejected', value: abs.REJECTED || 0, color: '#dc2626' }
+      ]);
+
+      const jbs = s.jobsByStatus || {};
+      renderBarChart('adminJobsChart', [
+        { label: 'Open', value: jbs.OPEN || 0, color: '#059669' },
+        { label: 'Pending Approval', value: jbs.PENDING_APPROVAL || 0, color: '#d97706' },
+        { label: 'Closed', value: jbs.CLOSED || 0, color: '#64748b' },
+        { label: 'Rejected', value: jbs.REJECTED || 0, color: '#dc2626' }
+      ]);
+    }
+
+    async function loadUsers() {
+      const params = new URLSearchParams({ page: '0', size: '50' });
+      const role = document.getElementById('uRoleFilter').value;
+      const kw = document.getElementById('uKeyword').value.trim();
+      if (role) params.set('role', role);
+      if (kw) params.set('keyword', kw);
+
+      const data = await apiFetch('/admin/users?' + params.toString());
+      const rows = data.content || [];
+      document.getElementById('usersBody').innerHTML = rows.map(u => {
+        const detail = u.role === 'RECRUITER'
+          ? `${esc(u.companyName || 'Company')} ${u.verified ? '<span class="pill pill-green">Verified</span>' : '<span class="pill pill-amber">Unverified</span>'}`
+          : (u.role === 'STUDENT' ? `${esc(u.college || 'College')} · CGPA: ${u.cgpa ?? 'N/A'}` : 'Platform Admin');
+
+        const verifyBtn = u.role === 'RECRUITER'
+          ? `<button class="btn btn-secondary btn-sm" onclick="verifyRecruiter(${u.id}, ${!u.verified})">${u.verified ? 'Revoke Verify' : 'Verify'}</button>`
+          : '';
+        const toggleBtn = u.id !== adminId
+          ? `<button class="btn ${u.active ? 'btn-danger' : 'btn-success'} btn-sm" onclick="toggleUser(${u.id})">${u.active ? 'Deactivate' : 'Activate'}</button>`
+          : '';
+
+        return `
+          <tr>
+            <td><strong>${esc(u.name)}</strong></td>
+            <td>${esc(u.email)}</td>
+            <td><span class="pill pill-blue">${esc(u.role)}</span></td>
+            <td>${detail}</td>
+            <td><span class="pill ${u.active ? 'pill-green' : 'pill-red'}">${u.active ? 'Active' : 'Inactive'}</span></td>
+            <td style="display:flex;gap:6px;flex-wrap:wrap">${verifyBtn}${toggleBtn}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="6">No users found.</td></tr>';
+    }
+
+    async function verifyRecruiter(id, verified) {
+      try {
+        await apiFetch(`/admin/recruiters/${id}/verify?verified=${verified}`, { method: 'PUT' });
+        showToast(verified ? 'Recruiter verified!' : 'Verification revoked', 'success');
+        await Promise.all([loadPlatformStats(), loadUsers()]);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function toggleUser(id) {
+      const ok = await confirmAction('Change Account Status', 'Toggle active status for this user?', 'Confirm', false);
+      if (!ok) return;
+      try {
+        await apiFetch(`/admin/users/${id}/toggle-active`, { method: 'PUT' });
+        showToast('User status updated', 'success');
+        await loadUsers();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function loadAdminJobs() {
+      const data = await apiFetch('/admin/jobs?page=0&size=50');
+      const rows = data.content || [];
+      document.getElementById('adminJobsBody').innerHTML = rows.map(j => `
+        <tr>
+          <td><strong>${esc(j.title)}</strong></td>
+          <td>${esc(j.company)}</td>
+          <td>${esc(j.jobType)}</td>
+          <td>${j.applicantCount}</td>
+          <td><span class="pill ${statusPillClass(j.status)}">${esc(j.status)}</span></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-success btn-sm" onclick="decideJob(${j.id}, 'OPEN')">Approve</button>
+            <button class="btn btn-secondary btn-sm" onclick="decideJob(${j.id}, 'REJECTED')">Reject</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteJobAdmin(${j.id})">Remove</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="6">No jobs found.</td></tr>';
+    }
+
+    async function decideJob(id, status) {
+      try {
+        await apiFetch(`/admin/jobs/${id}/decision`, { method: 'PUT', body: JSON.stringify({ status }) });
+        showToast('Job status set to ' + status, 'success');
+        await Promise.all([loadPlatformStats(), loadAdminJobs()]);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function deleteJobAdmin(id) {
+      const ok = await confirmAction('Remove Job Posting', 'Permanently remove this job listing?', 'Remove', true);
+      if (!ok) return;
+      try {
+        await apiFetch(`/admin/jobs/${id}`, { method: 'DELETE' });
+        showToast('Job removed', 'success');
+        await Promise.all([loadPlatformStats(), loadAdminJobs(), loadAdminApps()]);
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    async function loadAdminApps() {
+      const data = await apiFetch('/admin/applications?page=0&size=50');
+      const rows = data.content || [];
+      document.getElementById('adminAppsBody').innerHTML = rows.map(a => `
+        <tr>
+          <td><strong>${esc(a.student?.name)}</strong><br><small style="color:var(--muted)">${esc(a.student?.email)}</small></td>
+          <td>${esc(a.job?.title)}</td>
+          <td>${esc(a.job?.company)}</td>
+          <td><span class="pill ${statusPillClass(a.status)}">${esc(a.status.replace('_', ' '))}</span></td>
+          <td>${formatDateTime(a.appliedAt)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5">No applications yet.</td></tr>';
+    }
+
+    (async () => {
+      const user = await requireRole(['ADMIN']);
+      if (!user) return;
+      adminId = user.id;
+      await renderLayout('dashboard');
+      await Promise.all([loadPlatformStats(), loadUsers(), loadAdminJobs(), loadAdminApps()]);
+    })();
+  </script>
+</body>
+</html>

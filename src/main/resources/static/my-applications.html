@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Applications | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <h1 style="font-size:28px">My Applications</h1>
+        <p style="color:var(--muted);margin:4px 0 0">Live status tracking across every role you applied to.</p>
+      </div>
+      <select class="input" id="statusFilter" style="max-width:220px">
+        <option value="">All Statuses</option>
+        <option value="APPLIED">Applied</option>
+        <option value="UNDER_REVIEW">Under Review</option>
+        <option value="SHORTLISTED">Shortlisted</option>
+        <option value="INTERVIEW_SCHEDULED">Interview Scheduled</option>
+        <option value="SELECTED">Selected</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+    </div>
+
+    <div id="appsList">
+      <div class="loading-box"><span class="spinner"></span> Loading your applications...</div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const STEPS = ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'SELECTED'];
+    let allApps = [];
+
+    function pipelineHtml(status) {
+      if (status === 'REJECTED') {
+        return `<div class="pipeline"><span class="pipe-step done">APPLIED</span><span class="pipe-step rejected">REJECTED</span></div>`;
+      }
+      const idx = STEPS.indexOf(status);
+      return `<div class="pipeline">${STEPS.map((s, i) => {
+        const cls = i < idx ? 'done' : (i === idx ? 'current' : '');
+        return `<span class="pipe-step ${cls}">${s.replace('_', ' ')}</span>`;
+      }).join('')}</div>`;
+    }
+
+    function renderApps() {
+      const filter = document.getElementById('statusFilter').value;
+      const items = filter ? allApps.filter(a => a.status === filter) : allApps;
+      const host = document.getElementById('appsList');
+
+      if (items.length === 0) {
+        host.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">A</div>
+            <h3>No applications found</h3>
+            <p>Explore active internships and full-time roles to submit your first application.</p>
+            <a href="/jobs.html" class="btn btn-primary">Explore Jobs</a>
+          </div>`;
+        return;
+      }
+
+      host.innerHTML = items.map(a => `
+        <article class="card" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">
+            <div>
+              <a href="/job-details.html?id=${a.job.id}" style="font-size:19px;font-weight:700">${esc(a.job.title)}</a>
+              <div style="color:var(--ink-2);font-weight:600;margin-top:2px">${esc(a.job.company)} · ${esc(a.job.location || 'Flexible')}</div>
+              <div style="font-size:13px;color:var(--muted);margin-top:4px">Applied on ${formatDateTime(a.appliedAt)} · Updated ${formatDateTime(a.updatedAt)}</div>
+            </div>
+            <span class="pill ${statusPillClass(a.status)}">${esc(a.status.replace('_', ' '))}</span>
+          </div>
+
+          ${pipelineHtml(a.status)}
+
+          ${a.recruiterNote ? `<div style="margin-top:12px;padding:10px 12px;background:var(--surface-alt);border-radius:8px;border:1px solid var(--line);font-size:13px"><strong>Recruiter Note:</strong> ${esc(a.recruiterNote)}</div>` : ''}
+
+          ${a.interviews && a.interviews.length > 0 ? `
+            <div style="margin-top:12px;padding:12px;background:var(--primary-soft);border:1px solid var(--primary-border);border-radius:8px">
+              <strong style="font-size:13px;color:var(--primary)">Scheduled Interview</strong>
+              ${a.interviews.map(iv => `
+                <div style="font-size:13px;margin-top:4px">
+                  ${formatDate(iv.interviewDate)} at ${esc(iv.interviewTime)} · <strong>${esc(iv.interviewType)}</strong> · ${esc(iv.meetingLinkOrLocation)}
+                  ${iv.instructions ? `<div style="color:var(--ink-2);margin-top:2px">Instructions: ${esc(iv.instructions)}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </article>
+      `).join('');
+    }
+
+    (async () => {
+      const user = await requireRole(['STUDENT']);
+      if (!user) return;
+      await renderLayout('applications');
+      allApps = await apiFetch('/applications/mine');
+      document.getElementById('statusFilter').addEventListener('change', renderApps);
+      renderApps();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recruiter Dashboard | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div class="section-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h1 id="recTitle" style="font-size:28px">Recruiter Workspace</h1>
+          <span id="recVerBadge" class="pill pill-amber">Unverified</span>
+        </div>
+        <p style="color:var(--muted);margin:4px 0 0">Publish roles, screen applicants by CGPA &amp; skills, download resumes, and schedule interviews.</p>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="openJobModal()">+ Post New Job</button>
+        <a href="/profile.html" class="btn btn-secondary">Company Profile</a>
+      </div>
+    </div>
+
+    <section class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Total Jobs</div><div class="stat-value" id="rJobs">0</div><div class="stat-sub" id="rOpenJobs">0 open</div></div>
+      <div class="stat-card"><div class="stat-label">Applicants</div><div class="stat-value" id="rApps">0</div><div class="stat-sub">Total received</div></div>
+      <div class="stat-card"><div class="stat-label">Shortlisted</div><div class="stat-value" id="rShort">0</div><div class="stat-sub">Ready for interview</div></div>
+      <div class="stat-card"><div class="stat-label">Interviews</div><div class="stat-value" id="rIv">0</div><div class="stat-sub">Scheduled rounds</div></div>
+      <div class="stat-card"><div class="stat-label">Selected</div><div class="stat-value" id="rSel">0</div><div class="stat-sub">Offers extended</div></div>
+    </section>
+
+    <section class="card" style="margin-bottom:24px">
+      <h3 style="margin-bottom:14px">Hiring Pipeline Overview</h3>
+      <div id="recChart"></div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="applicantsTab">Manage Applicants</button>
+      <button class="tab-btn" data-tab="jobsTab">My Job Postings</button>
+    </div>
+
+    <section id="applicantsTab">
+      <div class="card" style="margin-bottom:16px">
+        <form id="appFilterForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Job Posting</label>
+            <select class="input" id="afJob"><option value="">All My Jobs</option></select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Status</label>
+            <select class="input" id="afStatus">
+              <option value="">All Statuses</option>
+              <option value="APPLIED">Applied</option>
+              <option value="UNDER_REVIEW">Under Review</option>
+              <option value="SHORTLISTED">Shortlisted</option>
+              <option value="INTERVIEW_SCHEDULED">Interview Scheduled</option>
+              <option value="SELECTED">Selected</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Min CGPA</label>
+            <input class="input" id="afCgpa" type="number" step="0.1" min="0" max="10" placeholder="e.g. 7.5">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Graduation Year</label>
+            <input class="input" id="afYear" type="number" placeholder="e.g. 2026">
+          </div>
+          <div class="form-group" style="margin:0">
+            <label class="form-label">Skill</label>
+            <input class="input" id="afSkill" placeholder="e.g. Java">
+          </div>
+          <div style="display:flex;gap:8px">
+            <button type="submit" class="btn btn-primary" style="flex:1">Filter</button>
+            <button type="button" class="btn btn-secondary" onclick="resetAppFilters()">Reset</button>
+          </div>
+        </form>
+      </div>
+      <div id="applicantsList"><div class="loading-box"><span class="spinner"></span> Loading applicants...</div></div>
+    </section>
+
+    <section id="jobsTab" class="hidden">
+      <div id="myJobsList"><div class="loading-box"><span class="spinner"></span> Loading your jobs...</div></div>
+    </section>
+  </main>
+
+  <!-- Post / Edit Job Modal -->
+  <div id="jobModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="jobModalTitle">Post New Job / Internship</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeJobModal()">&times;</button>
+      </div>
+      <form id="jobModalForm">
+        <input type="hidden" id="jmId">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Job Title *</label><input class="input" id="jmTitle" required></div>
+          <div class="form-group"><label class="form-label">Company Name</label><input class="input" id="jmCompany"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Location</label><input class="input" id="jmLocation" placeholder="Bengaluru / Remote"></div>
+          <div class="form-group">
+            <label class="form-label">Job Type *</label>
+            <select class="input" id="jmType">
+              <option value="INTERNSHIP">Internship</option>
+              <option value="FULL_TIME">Full-Time</option>
+              <option value="PART_TIME">Part-Time</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Salary / Stipend</label><input class="input" id="jmSalary" placeholder="e.g. INR 30,000 / month"></div>
+          <div class="form-group"><label class="form-label">Openings</label><input class="input" id="jmOpenings" type="number" min="1" value="1"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Minimum CGPA</label><input class="input" id="jmCgpa" type="number" step="0.1" min="0" max="10"></div>
+          <div class="form-group"><label class="form-label">Eligible Graduation Year</label><input class="input" id="jmYear" type="number" min="2000" max="2035"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Required Degree</label><input class="input" id="jmDegree" placeholder="e.g. B.Tech"></div>
+          <div class="form-group"><label class="form-label">Required Branch</label><input class="input" id="jmBranch" placeholder="e.g. CSE, IT"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Required Skills (comma-separated)</label><input class="input" id="jmSkills" placeholder="Java, Spring Boot, MySQL"></div>
+          <div class="form-group"><label class="form-label">Application Deadline</label><input class="input" id="jmDeadline" type="date"></div>
+        </div>
+        <div class="form-group"><label class="form-label">Job Description *</label><textarea class="input" id="jmDesc" required></textarea></div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" class="btn btn-secondary" onclick="closeJobModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="jmSubmitBtn">Publish Job</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Schedule Interview Modal -->
+  <div id="ivModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:520px">
+      <div class="modal-header">
+        <h3>Schedule Interview</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeIvModal()">&times;</button>
+      </div>
+      <form id="ivForm">
+        <input type="hidden" id="ivAppId">
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Interview Date *</label><input class="input" id="ivDate" type="date" required></div>
+          <div class="form-group"><label class="form-label">Interview Time *</label><input class="input" id="ivTime" type="time" required></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Interview Type *</label>
+          <select class="input" id="ivType">
+            <option value="ONLINE">Online Video Call</option>
+            <option value="TECHNICAL">Technical Round</option>
+            <option value="HR">HR Round</option>
+            <option value="IN_PERSON">In-Person / Campus</option>
+            <option value="PHONE">Phone Screen</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Meeting Link or Physical Location *</label>
+          <input class="input" id="ivLocation" placeholder="https://meet.google.com/... or Room 204" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Candidate Instructions</label>
+          <textarea class="input" id="ivInstructions" placeholder="Keep your IDE and resume handy..."></textarea>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" class="btn btn-secondary" onclick="closeIvModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Interview</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/charts.js"></script>
+  <script>
+    let myJobs = [];
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('applicantsTab').classList.toggle('hidden', btn.dataset.tab !== 'applicantsTab');
+        document.getElementById('jobsTab').classList.toggle('hidden', btn.dataset.tab !== 'jobsTab');
+      });
+    });
+
+    async function loadStats() {
+      const s = await apiFetch('/recruiter/stats');
+      document.getElementById('rJobs').textContent = s.totalJobs || 0;
+      document.getElementById('rOpenJobs').textContent = (s.openJobs || 0) + ' open';
+      document.getElementById('rApps').textContent = s.totalApplications || 0;
+      document.getElementById('rShort').textContent = s.shortlistedCount || 0;
+      document.getElementById('rIv').textContent = s.interviewScheduledCount || 0;
+      document.getElementById('rSel').textContent = s.selectedCount || 0;
+
+      renderBarChart('recChart', [
+        { label: 'Applied', value: s.appliedCount || 0, color: '#64748b' },
+        { label: 'Under Review', value: s.underReviewCount || 0, color: '#d97706' },
+        { label: 'Shortlisted', value: s.shortlistedCount || 0, color: '#2563eb' },
+        { label: 'Interview Scheduled', value: s.interviewScheduledCount || 0, color: '#7c3aed' },
+        { label: 'Selected', value: s.selectedCount || 0, color: '#059669' },
+        { label: 'Rejected', value: s.rejectedCount || 0, color: '#dc2626' }
+      ], 'No applicant data yet');
+    }
+
+    async function loadMyJobs() {
+      const data = await apiFetch('/jobs/mine?page=0&size=50');
+      myJobs = data.content || [];
+
+      const select = document.getElementById('afJob');
+      const currentVal = select.value;
+      select.innerHTML = `<option value="">All My Jobs</option>` + myJobs.map(j => `<option value="${j.id}">${esc(j.title)}</option>`).join('');
+      select.value = currentVal;
+
+      const host = document.getElementById('myJobsList');
+      if (myJobs.length === 0) {
+        host.innerHTML = `<div class="empty-state"><div class="empty-icon">J</div><h3>No jobs posted yet</h3><p>Publish your first internship or fresher job opening.</p><button class="btn btn-primary" onclick="openJobModal()">Post a Job</button></div>`;
+        return;
+      }
+
+      host.innerHTML = myJobs.map(j => `
+        <article class="card" style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+                <span class="pill pill-blue">${esc(j.jobType.replace('_', ' '))}</span>
+                <span class="pill ${statusPillClass(j.status)}">${esc(j.status)}</span>
+              </div>
+              <h3 style="font-size:19px">${esc(j.title)}</h3>
+              <div style="color:var(--muted);font-size:13px">${esc(j.company)} · ${esc(j.location || 'Flexible')} · Applicants: <strong>${j.applicantCount}</strong></div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-secondary btn-sm" onclick="editJob(${j.id})">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="removeJob(${j.id})">Delete</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function loadApplicants() {
+      const params = new URLSearchParams({ page: '0', size: '30' });
+      const jobId = document.getElementById('afJob').value;
+      const status = document.getElementById('afStatus').value;
+      const minCgpa = document.getElementById('afCgpa').value;
+      const graduationYear = document.getElementById('afYear').value;
+      const skill = document.getElementById('afSkill').value.trim();
+
+      if (jobId) params.set('jobId', jobId);
+      if (status) params.set('status', status);
+      if (minCgpa) params.set('minCgpa', minCgpa);
+      if (graduationYear) params.set('graduationYear', graduationYear);
+      if (skill) params.set('skill', skill);
+
+      const host = document.getElementById('applicantsList');
+      const data = await apiFetch('/recruiter/applications?' + params.toString());
+      const items = data.content || [];
+
+      if (items.length === 0) {
+        host.innerHTML = `<div class="empty-state"><div class="empty-icon">U</div><h3>No matching applicants</h3><p>Applicants matching your filters will appear here.</p></div>`;
+        return;
+      }
+
+      host.innerHTML = items.map(a => {
+        const st = a.student || {};
+        const resumeBtn = a.resume
+          ? `<a class="btn btn-secondary btn-sm" href="/api/resumes/${a.resume.id}/download">Download Resume (${esc(a.resume.originalFilename)})</a>`
+          : `<span class="pill pill-slate">No Resume</span>`;
+        return `
+          <article class="card" style="margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+              <div>
+                <h3 style="font-size:18px">${esc(st.name)}</h3>
+                <div style="font-size:13px;color:var(--muted)">
+                  ${esc(st.email)} · Applied for <strong>${esc(a.job.title)}</strong> on ${formatDate(a.appliedAt)}
+                </div>
+                <div style="font-size:13px;color:var(--ink-2);margin-top:6px">
+                  College: ${esc(st.college || 'N/A')} · ${esc(st.degree || '')} ${esc(st.branch || '')} · Batch: ${st.graduationYear ?? 'N/A'} · CGPA: <strong>${st.cgpa ?? 'N/A'}</strong>
+                </div>
+                <div class="skill-tags">
+                  ${(st.skills || '').split(',').filter(x => x.trim()).map(x => `<span class="skill-tag">${esc(x.trim())}</span>`).join('')}
+                </div>
+                ${a.coverLetter ? `<p style="font-size:13px;color:var(--ink-2);background:var(--surface-alt);padding:8px 10px;border-radius:8px;margin:8px 0 0"><strong>Cover Letter:</strong> ${esc(a.coverLetter)}</p>` : ''}
+              </div>
+              <span class="pill ${statusPillClass(a.status)}">${esc(a.status.replace('_', ' '))}</span>
+            </div>
+
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+              ${resumeBtn}
+              <select class="input" id="stSel_${a.id}" style="max-width:190px">
+                <option value="UNDER_REVIEW" ${a.status === 'UNDER_REVIEW' ? 'selected' : ''}>UNDER_REVIEW</option>
+                <option value="SHORTLISTED" ${a.status === 'SHORTLISTED' ? 'selected' : ''}>SHORTLISTED</option>
+                <option value="SELECTED" ${a.status === 'SELECTED' ? 'selected' : ''}>SELECTED</option>
+                <option value="REJECTED" ${a.status === 'REJECTED' ? 'selected' : ''}>REJECTED</option>
+              </select>
+              <input class="input" id="stNote_${a.id}" placeholder="Optional note to student..." value="${esc(a.recruiterNote || '')}" style="max-width:220px">
+              <button class="btn btn-primary btn-sm" onclick="updateAppStatus(${a.id})">Update Status</button>
+              <button class="btn btn-success btn-sm" onclick="openIvModal(${a.id})">Schedule Interview</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function updateAppStatus(appId) {
+      const status = document.getElementById('stSel_' + appId).value;
+      const note = document.getElementById('stNote_' + appId).value.trim();
+      try {
+        await apiFetch(`/applications/${appId}/status`, {
+          method: 'PUT',
+          body: JSON.stringify({ status, note })
+        });
+        showToast('Status updated and student notified!', 'success');
+        await Promise.all([loadStats(), loadApplicants()]);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openJobModal(job = null) {
+      document.getElementById('jobModalTitle').textContent = job ? 'Edit Job Posting' : 'Post New Job / Internship';
+      document.getElementById('jmSubmitBtn').textContent = job ? 'Save Changes' : 'Publish Job';
+      document.getElementById('jmId').value = job ? job.id : '';
+      document.getElementById('jmTitle').value = job ? job.title : '';
+      document.getElementById('jmCompany').value = job ? job.company : '';
+      document.getElementById('jmLocation').value = job ? (job.location || '') : '';
+      document.getElementById('jmType').value = job ? job.jobType : 'INTERNSHIP';
+      document.getElementById('jmSalary').value = job ? (job.salaryOrStipend || '') : '';
+      document.getElementById('jmOpenings').value = job ? (job.openings || 1) : 1;
+      document.getElementById('jmCgpa').value = job && job.minCgpa != null ? job.minCgpa : '';
+      document.getElementById('jmYear').value = job && job.eligibleGraduationYear != null ? job.eligibleGraduationYear : '';
+      document.getElementById('jmDegree').value = job ? (job.requiredDegree || '') : '';
+      document.getElementById('jmBranch').value = job ? (job.requiredBranch || '') : '';
+      document.getElementById('jmSkills').value = job ? (job.requiredSkills || '') : '';
+      document.getElementById('jmDeadline').value = job && job.deadline ? job.deadline : '';
+      document.getElementById('jmDesc').value = job ? job.description : '';
+      document.getElementById('jobModal').classList.remove('hidden');
+    }
+
+    function closeJobModal() {
+      document.getElementById('jobModal').classList.add('hidden');
+    }
+
+    function editJob(id) {
+      const job = myJobs.find(j => j.id === id);
+      if (job) openJobModal(job);
+    }
+
+    async function removeJob(id) {
+      const ok = await confirmAction('Delete Job Posting', 'Deleting this job will also remove its applications and interviews. Continue?', 'Delete Job', true);
+      if (!ok) return;
+      try {
+        await apiFetch('/jobs/' + id, { method: 'DELETE' });
+        showToast('Job deleted', 'success');
+        await Promise.all([loadStats(), loadMyJobs(), loadApplicants()]);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function openIvModal(appId) {
+      document.getElementById('ivAppId').value = appId;
+      document.getElementById('ivForm').reset();
+      document.getElementById('ivAppId').value = appId;
+      document.getElementById('ivModal').classList.remove('hidden');
+    }
+
+    function closeIvModal() {
+      document.getElementById('ivModal').classList.add('hidden');
+    }
+
+    function resetAppFilters() {
+      document.getElementById('appFilterForm').reset();
+      loadApplicants();
+    }
+
+    (async () => {
+      const user = await requireRole(['RECRUITER']);
+      if (!user) return;
+      await renderLayout('dashboard');
+
+      document.getElementById('recTitle').textContent = (user.companyName || user.name) + ' · Recruiter Workspace';
+      const vb = document.getElementById('recVerBadge');
+      if (user.verifiedRecruiter) {
+        vb.className = 'pill pill-green';
+        vb.textContent = 'Verified Account';
+      }
+
+      document.getElementById('appFilterForm').addEventListener('submit', e => {
+        e.preventDefault();
+        loadApplicants();
+      });
+
+      document.getElementById('jobModalForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const id = document.getElementById('jmId').value;
+        const payload = {
+          title: document.getElementById('jmTitle').value.trim(),
+          company: document.getElementById('jmCompany').value.trim() || null,
+          location: document.getElementById('jmLocation').value.trim() || null,
+          jobType: document.getElementById('jmType').value,
+          salaryOrStipend: document.getElementById('jmSalary').value.trim() || null,
+          openings: Number(document.getElementById('jmOpenings').value || 1),
+          minCgpa: document.getElementById('jmCgpa').value ? Number(document.getElementById('jmCgpa').value) : null,
+          eligibleGraduationYear: document.getElementById('jmYear').value ? Number(document.getElementById('jmYear').value) : null,
+          requiredDegree: document.getElementById('jmDegree').value.trim() || null,
+          requiredBranch: document.getElementById('jmBranch').value.trim() || null,
+          requiredSkills: document.getElementById('jmSkills').value.trim() || null,
+          deadline: document.getElementById('jmDeadline').value || null,
+          description: document.getElementById('jmDesc').value.trim()
+        };
+        try {
+          if (id) {
+            await apiFetch('/jobs/' + id, { method: 'PUT', body: JSON.stringify(payload) });
+            showToast('Job updated!', 'success');
+          } else {
+            await apiFetch('/jobs', { method: 'POST', body: JSON.stringify(payload) });
+            showToast('Job published!', 'success');
+          }
+          closeJobModal();
+          await Promise.all([loadStats(), loadMyJobs(), loadApplicants()]);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      document.getElementById('ivForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const payload = {
+          applicationId: Number(document.getElementById('ivAppId').value),
+          interviewDate: document.getElementById('ivDate').value,
+          interviewTime: document.getElementById('ivTime').value,
+          interviewType: document.getElementById('ivType').value,
+          meetingLinkOrLocation: document.getElementById('ivLocation').value.trim(),
+          instructions: document.getElementById('ivInstructions').value.trim() || null
+        };
+        try {
+          await apiFetch('/interviews', { method: 'POST', body: JSON.stringify(payload) });
+          showToast('Interview scheduled and student notified!', 'success');
+          closeIvModal();
+          await Promise.all([loadStats(), loadApplicants()]);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      await Promise.all([loadStats(), loadMyJobs(), loadApplicants()]);
+    })();
+  </script>
+</body>
+</html>

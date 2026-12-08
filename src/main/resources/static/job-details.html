@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Details | CareerConnect</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <div style="margin-bottom:16px">
+      <a href="/jobs.html" class="btn btn-ghost btn-sm">&larr; Back to Jobs</a>
+    </div>
+
+    <div id="jobDetailContainer">
+      <div class="loading-box"><span class="spinner"></span> Loading job details...</div>
+    </div>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="/js/api.js"></script>
+  <script>
+    (async () => {
+      const user = await renderLayout('jobs');
+      const jobId = new URLSearchParams(window.location.search).get('id');
+      const host = document.getElementById('jobDetailContainer');
+
+      if (!jobId) {
+        host.innerHTML = `<div class="empty-state"><h3>Missing Job ID</h3><a href="/jobs.html" class="btn btn-primary">Browse Jobs</a></div>`;
+        return;
+      }
+
+      try {
+        const job = await apiFetch('/jobs/' + encodeURIComponent(jobId));
+        const elig = job.eligibility;
+
+        let eligHtml = '';
+        if (user && user.role === 'STUDENT' && elig) {
+          eligHtml = `
+            <div class="card" style="margin-bottom:20px;border-color:${elig.eligible ? '#a7f3d0' : '#fecaca'};background:${elig.eligible ? '#f0fdf4' : '#fef2f2'}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px">
+                <h3 style="font-size:17px">Eligibility Check</h3>
+                <span class="pill ${elig.eligible ? 'pill-green' : 'pill-red'}">${elig.eligible ? 'All Criteria Met' : 'Criteria Not Met'}</span>
+              </div>
+              <p style="margin:0 0 12px;font-size:14px;color:var(--ink-2)">${esc(elig.summary)}</p>
+              ${elig.checks.length > 0 ? `
+                <div style="display:grid;gap:8px">
+                  ${elig.checks.map(c => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:10px 12px;border-radius:8px;border:1px solid var(--line);gap:10px;flex-wrap:wrap">
+                      <div>
+                        <strong style="font-size:13px">${esc(c.criterion)}</strong>
+                        <div style="font-size:12px;color:var(--muted)">Required: ${esc(c.required)} · Your profile: ${esc(c.actual)}</div>
+                      </div>
+                      <span class="pill ${c.passed ? 'pill-green' : 'pill-red'}">${c.passed ? 'Passed' : 'Failed'}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        let applySection = '';
+        if (!user) {
+          applySection = `<a href="/login.html" class="btn btn-primary">Login as Student to Apply</a>`;
+        } else if (user.role === 'STUDENT') {
+          if (job.alreadyApplied) {
+            applySection = `<button class="btn btn-secondary" disabled>Already Applied</button> <a href="/my-applications.html" class="btn btn-primary">Track Application</a>`;
+          } else {
+            applySection = `
+              <form id="applyForm">
+                <div class="form-group">
+                  <label class="form-label" for="coverLetter">Cover Letter / Note to Recruiter (Optional)</label>
+                  <textarea class="input" id="coverLetter" placeholder="Highlight why you are a strong fit for this role..."></textarea>
+                </div>
+                <button type="submit" id="applyBtn" class="btn btn-primary" ${elig && !elig.eligible ? 'disabled' : ''}>
+                  ${elig && !elig.eligible ? 'Update Profile to Meet Eligibility' : 'Submit Application'}
+                </button>
+                ${elig && !elig.eligible ? `<a href="/profile.html" class="btn btn-secondary" style="margin-left:8px">Update My Profile</a>` : ''}
+              </form>
+            `;
+          }
+        } else {
+          applySection = `<span class="pill pill-slate">Logged in as ${esc(user.role)} (${job.applicantCount} applicants)</span>`;
+        }
+
+        host.innerHTML = `
+          <div class="grid-2" style="grid-template-columns:1.6fr 1fr;align-items:start">
+            <div class="card">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+                <span class="pill pill-blue">${esc(job.jobType.replace('_', ' '))}</span>
+                <span class="pill ${statusPillClass(job.status)}">${esc(job.status)}</span>
+                ${job.recruiterVerified ? '<span class="pill pill-green">Verified Recruiter</span>' : ''}
+              </div>
+              <h1 style="font-size:28px;margin-bottom:6px">${esc(job.title)}</h1>
+              <div style="font-size:16px;font-weight:600;color:var(--ink-2);margin-bottom:14px">${esc(job.company)} · ${esc(job.location || 'Remote / Flexible')}</div>
+
+              <div class="skill-tags" style="margin-bottom:18px">
+                ${(job.requiredSkills || '').split(',').filter(s => s.trim()).map(s => `<span class="skill-tag">${esc(s.trim())}</span>`).join('')}
+              </div>
+
+              <h3 style="margin:18px 0 8px">Role Description</h3>
+              <p style="white-space:pre-line;color:var(--ink-2);margin:0 0 22px">${esc(job.description)}</p>
+
+              ${eligHtml}
+              <div style="padding-top:16px;border-top:1px solid var(--line)">
+                ${applySection}
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-bottom:14px">Job Overview</h3>
+              <div style="display:grid;gap:12px;font-size:14px">
+                <div><span style="color:var(--muted)">Compensation / Stipend:</span><br><strong>${esc(job.salaryOrStipend || 'Not disclosed')}</strong></div>
+                <div><span style="color:var(--muted)">Openings:</span><br><strong>${job.openings ?? 1} position(s)</strong></div>
+                <div><span style="color:var(--muted)">Minimum CGPA:</span><br><strong>${job.minCgpa ?? 'No minimum'}</strong></div>
+                <div><span style="color:var(--muted)">Eligible Batch:</span><br><strong>${job.eligibleGraduationYear ?? 'All batches'}</strong></div>
+                <div><span style="color:var(--muted)">Required Degree / Branch:</span><br><strong>${esc([job.requiredDegree, job.requiredBranch].filter(Boolean).join(' / ') || 'Open to all')}</strong></div>
+                <div><span style="color:var(--muted)">Application Deadline:</span><br><strong>${formatDate(job.deadline)}</strong></div>
+                <div><span style="color:var(--muted)">Total Applicants:</span><br><strong>${job.applicantCount}</strong></div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const applyForm = document.getElementById('applyForm');
+        if (applyForm) {
+          applyForm.addEventListener('submit', async e => {
+            e.preventDefault();
+            const btn = document.getElementById('applyBtn');
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+            try {
+              await apiFetch(`/jobs/${job.id}/apply`, {
+                method: 'POST',
+                body: JSON.stringify({ coverLetter: document.getElementById('coverLetter').value.trim() })
+              });
+              showToast('Application submitted successfully!', 'success');
+              setTimeout(() => window.location.reload(), 900);
+            } catch (err) {
+              showToast(err.message, 'error');
+              btn.disabled = false;
+              btn.textContent = 'Submit Application';
+            }
+          });
+        }
+      } catch (err) {
+        host.innerHTML = `<div class="empty-state"><h3>${esc(err.message)}</h3><a href="/jobs.html" class="btn btn-primary">Back to Jobs</a></div>`;
+      }
+    })();
+  </script>
+</body>
+</html>
